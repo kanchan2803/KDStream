@@ -67,7 +67,7 @@ func GenerateAllTokens(email,firstName,lastName,role,userId string)(string, stri
 	return signedToken, signedRefreshToken , nil
 }
 
-func UpdateAllTokens(userId, token, refreshToken string )(err error){
+func UpdateAllTokens(userId, token, refreshToken string ,client *mongo.Client)(err error){
 	var ctx,cancel = context.WithTimeout(context.Background(),100*time.Second)
 	defer cancel()
 
@@ -81,7 +81,7 @@ func UpdateAllTokens(userId, token, refreshToken string )(err error){
 		},
 	}
 
-	var userCollection *mongo.Collection = database.OpenCollection("users")
+	var userCollection *mongo.Collection = database.OpenCollection("users",client)
 
 	_, err = userCollection.UpdateOne(ctx,bson.M{"user_id":userId}, updateData)
 
@@ -92,16 +92,24 @@ func UpdateAllTokens(userId, token, refreshToken string )(err error){
 }
 
 func GetAccessToken(c *gin.Context)(string, error){
-	authHeader := c.Request.Header.Get("Authorisation")
+	// authHeader := c.Request.Header.Get("Authorisation")
 
-	if authHeader == ""{
-		return "", errors.New("Authorization header is required")
-	}
+	// if authHeader == ""{
+	// 	return "", errors.New("Authorization header is required")
+	// }
 
-	tokenString := authHeader[len("Bearer "):]
+	// tokenString := authHeader[len("Bearer "):]
 
-	if tokenString == ""{
-		return "", errors.New("Bearer Token is required")
+	// if tokenString == ""{
+	// 	return "", errors.New("Bearer Token is required")
+	// }
+	
+	// return tokenString, nil
+
+	tokenString, err := c.Cookie("access_token")
+	if err != nil {
+
+		return "", err
 	}
 
 	return tokenString, nil
@@ -124,6 +132,58 @@ func ValidateToken(tokenString string)(*SignedDetails, error){
 
 	if claims.ExpiresAt.Time.Before(time.Now()){
 		return nil,errors.New("token has expired")
+	}
+
+	return claims, nil
+}
+
+func GetUserIdFromContext(c *gin.Context)(string,error){
+	userId,exists := c.Get("user_id")
+
+	if !exists{
+		return "",errors.New("userId doesnot exist i this context")
+	}
+
+	id,ok := userId.(string)
+	if !ok{
+		return "",errors.New("unable to retrive userId")
+	}
+
+	return id,nil
+}
+
+func GetRoleFromContext(c *gin.Context)(string,error){
+	role,exists := c.Get("user_id")
+
+	if !exists{
+		return "",errors.New("userId doesnot exist i this context")
+	}
+
+	memberRole,ok := role.(string)
+	if !ok{
+		return "",errors.New("unable to retrive userId")
+	}
+
+	return memberRole,nil
+}
+
+func ValidateRefreshToken(tokenString string) (*SignedDetails, error) {
+	claims := &SignedDetails{}
+	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
+
+		return []byte(REFRESH_KEY), nil
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+		return nil, err
+	}
+
+	if claims.ExpiresAt.Time.Before(time.Now()) {
+		return nil, errors.New("refresh token has expired")
 	}
 
 	return claims, nil

@@ -35,11 +35,8 @@ func Connect() *mongo.Client{  //DBInstance
 	return client
 }
 
-var Client *mongo.Client = Connect()
-
-func OpenCollection(collectionName string) *mongo.Collection {
+func OpenCollection(collectionName string, client *mongo.Client) *mongo.Collection {
 	err := godotenv.Load((".env"))
-
 	if err!= nil{
 		log.Println("unable to find env file")
 	}
@@ -48,7 +45,7 @@ func OpenCollection(collectionName string) *mongo.Collection {
 
 	fmt.Println("Database NAME :" , databaseName)
 
-	collection := Client.Database("databaseName").Collection(collectionName)
+	collection := client.Database(databaseName).Collection(collectionName)
 
 	if collection == nil {
 		return nil
