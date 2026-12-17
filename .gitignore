@@ -1,2 +1,23 @@
+# Node Dependencies
+client/kdstream-client/node_modules/
+client/kdstream-client/dist/
+node_modules/
+dist/
+
+# Go build artifacts
+Server/KDStreamMoviesServer/app
+Server/KDStreamMoviesServer/bin/
+*.exe
+*.dll
+*.out
+
+# OS files
+.DS_Store
+.vscode/
+
+# Environment files
+Client/kdstream-client/.env
+Server/KDStreamMoviesServer/.env
 .env
-**/.env
+*.env
+
