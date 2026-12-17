@@ -1,57 +1,38 @@
 package database
 
 import (
-	"fmt"
-
 	"log"
 	"os"
 
-	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func Connect() *mongo.Client{  //DBInstance
-	err := godotenv.Load(".env")
-	if err != nil {
-		log.Println("Warning: unable to find env")
-	}
+	mongoURI := os.Getenv("MONGODB_URI")
 
-	MongoDb := os.Getenv("MONGODB_URI")
-
-	if MongoDb == ""{
+	if mongoURI == ""{
 		log.Fatal("MONGODB_URI not set")
 	}
 
 	// fmt.Println("MONGODB_URI:",MongoDb)
 
-	clientOptions := options.Client().ApplyURI(MongoDb)
+	clientOptions := options.Client().ApplyURI(mongoURI)
 
 	client,err := mongo.Connect(clientOptions)
 
 	if err != nil{
-		log.Fatalf("err connecting client nil")
+		log.Fatalf("Failed to connect to MongoDB: %v", err)
 	}
 	return client
 }
 
 func OpenCollection(collectionName string, client *mongo.Client) *mongo.Collection {
-	err := godotenv.Load((".env"))
-	if err!= nil{
-		log.Println("unable to find env file")
-	}
-
 	databaseName := os.Getenv("DATABASE_NAME")
-
-	fmt.Println("Database NAME :" , databaseName)
-
-	collection := client.Database(databaseName).Collection(collectionName)
-
-	if collection == nil {
-		return nil
+	if databaseName == "" {
+		log.Fatal("DATABASE_NAME environment variable is not set")
 	}
 
-	return collection
-
+	return client.Database(databaseName).Collection(collectionName)
 }
 

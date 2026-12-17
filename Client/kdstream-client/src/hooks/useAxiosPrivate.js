@@ -10,7 +10,11 @@ const useAxiosPrivate = () => {
       (response) => response,
       async (error) => {
         const prevRequest = error?.config;
-        if (error?.response?.status === 401 && !prevRequest?._retry) {
+        if (
+          error?.response?.status === 401 &&
+          !prevRequest?._retry &&
+          !prevRequest?.url?.includes("/refresh")
+        ) {
           prevRequest._retry = true;
           try {
             await axiosClient.post("/refresh");

@@ -3,7 +3,7 @@ import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import Movies from "../movies/Movies";
 import Spinner from "../spinner/Spinner";
 
-const Recommended = () => {
+const Recommended = ({ updateMovieReview }) => {
   const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -32,7 +32,12 @@ const Recommended = () => {
   return loading ? (
     <Spinner />
   ) : (
-    <Movies title="Recommended For You" movies={movies} message={message} />
+    <Movies
+      title="Recommended For You"
+      movies={movies}
+      updateMovieReview={updateMovieReview}
+      message={message}
+    />
   );
 };
 

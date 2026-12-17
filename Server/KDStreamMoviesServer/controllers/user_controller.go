@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -16,13 +17,34 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+func isProduction() bool {
+	return os.Getenv("ENV") == "production" || os.Getenv("GIN_MODE") == "release"
+}
+func setAuthCookie(w http.ResponseWriter, name, value string, maxAge int) {
+	prod := isProduction()
+	sameSite := http.SameSiteLaxMode
+	if prod {
+		sameSite = http.SameSiteNoneMode
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/",
+		MaxAge:   maxAge,
+		Secure:   prod,
+		HttpOnly: true,
+		SameSite: sameSite,
+	})
+}
+
 func HashPassword(password string)(string, error){
-	HashPassword , err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hashedPassword , err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err!=nil{
 		return "",err
 	}
 
-	return string(HashPassword) , nil
+	return string(hashedPassword) , nil
 }
 
 func RegisterUser(client *mongo.Client) gin.HandlerFunc{
@@ -107,7 +129,13 @@ func LoginUser(client *mongo.Client) gin.HandlerFunc{
 			return
 		}
 
-		token, refreshToken, err := utils.GenerateAllTokens(foundUser.Email, foundUser.FirstName, foundUser.LastName, foundUser.Role, foundUser.UserID)
+		token, refreshToken, err := utils.GenerateAllTokens(
+			foundUser.Email, 
+			foundUser.FirstName, 
+			foundUser.LastName, 
+			foundUser.Role, 
+			foundUser.UserID,
+		)
 		
 		if err!=nil{
 			c.JSON(http.StatusInternalServerError,gin.H{"error":"Failed to generste tokens"})
@@ -119,37 +147,15 @@ func LoginUser(client *mongo.Client) gin.HandlerFunc{
 			c.JSON(http.StatusInternalServerError, gin.H{"error" : "failed to upate tokens"})
 			return
 		}
-
-		http.SetCookie(c.Writer, &http.Cookie{
-			Name:  "access_token",
-			Value: token,
-			Path:  "/",
-			// Domain:   "localhost",
-			MaxAge:   86400,
-			Secure:   true,
-			HttpOnly: true,
-			SameSite: http.SameSiteNoneMode,
-		})
-		http.SetCookie(c.Writer, &http.Cookie{
-			Name:  "refresh_token",
-			Value: refreshToken,
-			Path:  "/",
-			// Domain:   "localhost",
-			MaxAge:   604800,
-			Secure:   true,
-			HttpOnly: true,
-			SameSite: http.SameSiteNoneMode,
-		})
-
+		setAuthCookie(c.Writer, "access_token", token, 86400)
+		setAuthCookie(c.Writer, "refresh_token", refreshToken, 604800)
 
 		c.JSON(http.StatusOK, models.UserResponse{
-			UserID: foundUser.UserID,
-			FirstName: foundUser.FirstName,
-			LastName: foundUser.LastName,
-			Email: foundUser.Email,
-			Role: foundUser.Role,
-			// Token: token,
-			// RefreshToken: refreshToken,
+			UserID:          foundUser.UserID,
+			FirstName:       foundUser.FirstName,
+			LastName:        foundUser.LastName,
+			Email:           foundUser.Email,
+			Role:            foundUser.Role,
 			FavouriteGenres: foundUser.FavouriteGenres,
 		})
 	}	
@@ -158,65 +164,29 @@ func LoginUser(client *mongo.Client) gin.HandlerFunc{
 func LogoutHandler(client *mongo.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Clear the access_token cookie
-
-		var UserLogout struct {
+		var userLogout struct {
 			UserId string `json:"user_id"`
 		}
 
-		err := c.ShouldBindJSON(&UserLogout)
+		err := c.ShouldBindJSON(&userLogout)
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request payload"})
 			return
 		}
 
-		fmt.Println("User ID from Logout request:", UserLogout.UserId)
+		// fmt.Println("User ID from Logout request:", userLogout.UserId)
 
-		err = utils.UpdateAllTokens(UserLogout.UserId, "", "", client) // Clear tokens in the database
-		// Optionally, you can also remove the user session from the database if needed
-
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error logging out"})
-			return
+		if userLogout.UserId != "" {
+			err = utils.UpdateAllTokens(userLogout.UserId, "", "", client) // Clear tokens in the database
+			// Optionally, you can also remove the user session from the database if needed
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Error logging out"})
+				return
+			}
 		}
-		// c.SetCookie(
-		// 	"access_token",
-		// 	"",
-		// 	-1, // MaxAge negative → delete immediately
-		// 	"/",
-		// 	"localhost", // Adjust to your domain
-		// 	true,        // Use true in production with HTTPS
-		// 	true,        // HttpOnly
-		// )
-		http.SetCookie(c.Writer, &http.Cookie{
-			Name:  "access_token",
-			Value: "",
-			Path:  "/",
-			// Domain:   "localhost",
-			MaxAge:   -1,
-			Secure:   true,
-			HttpOnly: true,
-			SameSite: http.SameSiteNoneMode,
-		})
 
-		// // Clear the refresh_token cookie
-		// c.SetCookie(
-		// 	"refresh_token",
-		// 	"",
-		// 	-1,
-		// 	"/",
-		// 	"localhost",
-		// 	true,
-		// 	true,
-		// )
-		http.SetCookie(c.Writer, &http.Cookie{
-			Name:     "refresh_token",
-			Value:    "",
-			Path:     "/",
-			MaxAge:   -1,
-			Secure:   true,
-			HttpOnly: true,
-			SameSite: http.SameSiteNoneMode,
-		})
+		setAuthCookie(c.Writer, "access_token", "", -1)
+		setAuthCookie(c.Writer, "refresh_token", "", -1)
 
 		c.JSON(http.StatusOK, gin.H{"message": "Logged out successfully"})
 	}
@@ -224,11 +194,10 @@ func LogoutHandler(client *mongo.Client) gin.HandlerFunc {
 
 func RefreshTokenHandler(client *mongo.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var ctx, cancel = context.WithTimeout(c, 100*time.Second)
+		var ctx, cancel = context.WithTimeout(c, 30*time.Second)
 		defer cancel()
 
 		refreshToken, err := c.Cookie("refresh_token")
-
 		if err != nil {
 			fmt.Println("error", err.Error())
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Unable to retrieve refresh token from cookie"})
@@ -246,22 +215,32 @@ func RefreshTokenHandler(client *mongo.Client) gin.HandlerFunc {
 
 		var user models.User
 		err = userCollection.FindOne(ctx, bson.D{{Key: "user_id", Value: claim.UserID}}).Decode(&user)
-
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 			return
 		}
 
-		newToken, newRefreshToken, _ := utils.GenerateAllTokens(user.Email, user.FirstName, user.LastName, user.Role, user.UserID)
+		newToken, newRefreshToken, err := utils.GenerateAllTokens(
+			user.Email, 
+			user.FirstName, 
+			user.LastName, 
+			user.Role, 
+			user.UserID,
+		)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate tokens"})
+			return
+		}
+
 		err = utils.UpdateAllTokens(user.UserID, newToken, newRefreshToken, client)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error updating tokens"})
 			return
 		}
 
-		c.SetCookie("access_token", newToken, 86400, "/", "localhost", true, true)          // expires in 24 hours
-		c.SetCookie("refresh_token", newRefreshToken, 604800, "/", "localhost", true, true) //expires in 1 week
-
+		setAuthCookie(c.Writer, "access_token", newToken, 86400)
+		setAuthCookie(c.Writer, "refresh_token", newRefreshToken, 604800)
+		
 		c.JSON(http.StatusOK, gin.H{"message": "Tokens refreshed"})
 	}
 }

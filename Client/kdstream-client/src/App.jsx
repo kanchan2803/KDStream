@@ -1,4 +1,4 @@
-import { Routes, Route, useNavigate } from "react-router";
+import { Routes, Route, Navigate, useNavigate } from "react-router";
 import axiosClient from "./api/axiosConfig";
 import useAuth from "./hooks/useAuth";
 import Header from "./components/header/Header";
@@ -42,10 +42,15 @@ function App() {
 
           {/* Protected Routes */}
           <Route element={<RequiredAuth />}>
-            <Route path="recommended" element={<Recommended />} />
+            <Route
+              path="recommended"
+              element={<Recommended updateMovieReview={updateMovieReview} />}
+            />
             <Route path="review/:imdb_id" element={<Review />} />
             <Route path="stream/:yt_id" element={<StreamMovie />} />
           </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     </>

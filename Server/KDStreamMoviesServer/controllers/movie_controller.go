@@ -30,7 +30,7 @@ var validate = validator.New()
 func GetMovies(client *mongo.Client) gin.HandlerFunc {
 	return func(c *gin.Context){
 		//the query will always timeout and clear out any hanging resources
-		ctx , cancel := context.WithTimeout(context.Background(),100*time.Second )
+		ctx , cancel := context.WithTimeout(context.Background(),30*time.Second )
 		defer cancel()
 
 		var movieCollection *mongo.Collection = database.OpenCollection("movies",client)
@@ -59,7 +59,7 @@ func GetMovies(client *mongo.Client) gin.HandlerFunc {
 func GetMovie(client *mongo.Client) gin.HandlerFunc{
 	//returning anonymous function , one with no name
 	return func(c *gin.Context){
-		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 
 		movieID := c.Param("imdb_id")
@@ -163,7 +163,7 @@ func AdminReviewUpdate(client *mongo.Client) gin.HandlerFunc{
 				},
 			},
 		}
-		var ctx,cancel = context.WithTimeout(c,100*time.Second)
+		var ctx,cancel = context.WithTimeout(c,30*time.Second)
 		defer cancel()
 
 		var movieCollection *mongo.Collection = database.OpenCollection("movies",client)
@@ -191,27 +191,25 @@ func GetReviewRanking(admin_review string, client *mongo.Client, c *gin.Context)
 	if err != nil{
 		return "",0,err
 	}
-
-	sentimentDelimited := ""
-
+	var names []string
 	for _, ranking := range rankings {
-		if ranking.RankingValue != 999{
-			sentimentDelimited = sentimentDelimited + ranking.RankingName + ","
+		if ranking.RankingValue != 999 {
+			names = append(names, ranking.RankingName)
 		}
 	}
-	sentimentDelimited = strings.Trim(sentimentDelimited,",")
+	sentimentDelimited := strings.Join(names, ",")
+	// err = godotenv.Load(".env") //only fro local ruuning , wont require when deployed
+	// if err != nil{
+	// 	log.Println("Warning .env filenot found")
+	// }
 
-	err = godotenv.Load(".env") //only fro local ruuning , wont require when deployed
-	if err != nil{
-		log.Println("Warning .env filenot found")
-	}
-
-	ctx := context.Background()
 	apiKey := os.Getenv("GEMINI_API_KEY")
 
 	if apiKey == ""{
 		return "", 0, errors.New("could not read GEMINI_API_KEY")
 	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
+	defer cancel()
 
 	llm, err := googleai.New(
 		ctx,
@@ -236,7 +234,8 @@ func GetReviewRanking(admin_review string, client *mongo.Client, c *gin.Context)
 	rankVal := 0
 
 	for _, ranking := range rankings{
-		if ranking.RankingName == response{
+		if strings.EqualFold(ranking.RankingName, response) {
+			response = ranking.RankingName
 			rankVal = ranking.RankingValue
 			break
 		}
@@ -248,7 +247,7 @@ func GetReviewRanking(admin_review string, client *mongo.Client, c *gin.Context)
 func GetRankings(client *mongo.Client,c *gin.Context) ([]models.Ranking,error){
 	var rankings []models.Ranking 
 
-	var ctx, cancel = context.WithTimeout(c,100*time.Second)
+	var ctx, cancel = context.WithTimeout(c.Request.Context(),30*time.Second)
 	defer cancel()
 
 	var rankingCollection *mongo.Collection = database.OpenCollection("rankings",client)
@@ -287,12 +286,17 @@ func GetRecommendedMovies(client *mongo.Client) gin.HandlerFunc{
 		if err!= nil{
 			log.Println("WARNING: .env filenot found")
 		}
+		if len(favourite_genres) == 0 {
+			c.JSON(http.StatusOK, []models.Movie{})
+			return
+		}
+
 		var recommendedMovieLimitVal int64 = 5
 
-		recommendedMoviesLimitVal := os.Getenv("RECOMMENDED_MOVIE_LIMIT_VAL")
-
-		if recommendedMoviesLimitVal != ""{
-			recommendedMovieLimitVal, _ = strconv.ParseInt(recommendedMoviesLimitVal,10,64)
+		if envLimit := os.Getenv("RECOMMENDED_MOVIE_LIMIT_VAL"); envLimit != "" {
+			if parsed, err := strconv.ParseInt(envLimit, 10, 64); err == nil && parsed > 0 {
+				recommendedMovieLimitVal = parsed
+			}
 		}
 
 		findOptions := options.Find()
@@ -307,13 +311,12 @@ func GetRecommendedMovies(client *mongo.Client) gin.HandlerFunc{
 			}},
 		}
 
-		var ctx, cancel = context.WithTimeout(c,100*time.Second)
+		var ctx, cancel = context.WithTimeout(c,30*time.Second)
 		defer cancel()
 
 		var movieCollection *mongo.Collection = database.OpenCollection("movies",client)
 
 		cursor,err:=movieCollection.Find(ctx,filter,findOptions)
-
 		if err!=nil{
 			c.JSON(http.StatusInternalServerError,gin.H{"error":"error fetching recommended movies"})
 			return
@@ -353,8 +356,11 @@ func GetUsersFavGenres(userId string,client *mongo.Client, c *gin.Context)([]str
 			return []string{},nil
 		}
 	}
-
-	favGenresArray, ok := result["favourite_genres"].(bson.A)
+	rawGenres, exists := result["favourite_genres"]
+	if !exists || rawGenres == nil {
+		return []string{}, nil
+	}
+	favGenresArray, ok := rawGenres.(bson.A)
 	if !ok{
 		return []string{},errors.New("unable to retrieve fav genres for user")
 	}
@@ -378,7 +384,7 @@ func GetUsersFavGenres(userId string,client *mongo.Client, c *gin.Context)([]str
 
 func GetGenres(client *mongo.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var ctx, cancel = context.WithTimeout(c, 100*time.Second)
+		var ctx, cancel = context.WithTimeout(c, 30*time.Second)
 		defer cancel()
 
 		var genreCollection *mongo.Collection = database.OpenCollection("genres", client)
