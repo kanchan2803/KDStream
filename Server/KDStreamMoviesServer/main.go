@@ -19,10 +19,6 @@ import (
 func main (){
 	router := gin.Default()
 
-	router.GET("/hello" , func(c *gin.Context){
-		c.String(200,"Hello KD")
-	})
-
 	err := godotenv.Load(".env")
 	if err != nil {
 		log.Println("Warning: unable to find .env file")
@@ -52,7 +48,7 @@ func main (){
 	config.MaxAge = 12 * time.Hour
 
 	router.Use(cors.New(config))
-	router.Use(gin.Logger())
+	// router.Use(gin.Logger())
 
 	var client *mongo.Client = database.Connect()
 

@@ -41,12 +41,14 @@ func GetMovies(client *mongo.Client) gin.HandlerFunc {
 
 		if err != nil {
 			c.JSON(http.StatusInternalServerError , gin.H{"error" :"failed to fetch movies",})
+			return
 		}
 
 		defer cursor.Close(ctx)
 
 		if err = cursor.All(ctx, &movies); err != nil{
 			c.JSON(http.StatusInternalServerError , gin.H{"error" : "Failed to decode movies"})
+			return
 		}
 
 		c.JSON(http.StatusOK, movies)
@@ -71,7 +73,7 @@ func GetMovie(client *mongo.Client) gin.HandlerFunc{
 
 		var movieCollection *mongo.Collection = database.OpenCollection("movies",client)
 
-		err := movieCollection.FindOne(ctx,bson.D{{Key:"imbdb_id",Value : movieID}}).Decode(&movie)
+		err := movieCollection.FindOne(ctx,bson.D{{Key:"imdb_id",Value : movieID}}).Decode(&movie)
 
 		if err != nil{
 			c.JSON(http.StatusNotFound , gin.H{"error" : "Movie not Found"})

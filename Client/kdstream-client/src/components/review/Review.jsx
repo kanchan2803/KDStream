@@ -39,14 +39,14 @@ const Review = () => {
     setFeedback({ type: "", text: "" });
 
     try {
-      const res = await axiosPrivate.patch(`/updatereview/${imdb_id}`, {
+      const res = await axiosPrivate.patch(`/update_review/${imdb_id}`, {
         admin_review: revText.current.value,
       });
 
       setMovie((prev) => ({
         ...prev,
         admin_review: res.data.admin_review ?? revText.current.value,
-        ranking: { ...prev.ranking, ranking_name: res.data.ranking_name },
+        ranking: { ...prev.ranking, ranking_name: res.data.ranking },
       }));
       setFeedback({ type: "success", text: `Updated! Gemini AI Ranking: ${res.data.ranking_name}` });
     } catch (err) {

@@ -23,14 +23,14 @@ func Connect() *mongo.Client{  //DBInstance
 		log.Fatal("MONGODB_URI not set")
 	}
 
-	fmt.Println("MONGODB_URI:",MongoDb)
+	// fmt.Println("MONGODB_URI:",MongoDb)
 
 	clientOptions := options.Client().ApplyURI(MongoDb)
 
 	client,err := mongo.Connect(clientOptions)
 
 	if err != nil{
-		return nil
+		log.Fatalf("err connecting client nil")
 	}
 	return client
 }

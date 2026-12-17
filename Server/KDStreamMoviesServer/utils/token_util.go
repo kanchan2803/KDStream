@@ -22,10 +22,11 @@ type SignedDetails struct{
 	jwt.RegisteredClaims
 }
 
-var SECRET_KEY string = os.Getenv("SECRET_KEY")
-var REFRESH_KEY string = os.Getenv("SECRET_REFRESH_KEY")
 
 func GenerateAllTokens(email,firstName,lastName,role,userId string)(string, string, error){
+	var SECRET_KEY string = os.Getenv("SECRET_KEY")
+	var REFRESH_KEY string = os.Getenv("SECRET_REFRESH_KEY")
+
 	claims:= &SignedDetails{
 		Email: email,
 		FirstName: firstName,
@@ -77,7 +78,7 @@ func UpdateAllTokens(userId, token, refreshToken string ,client *mongo.Client)(e
 		"$set": bson.M{
 			"token": token,
 			"refresh_token": refreshToken,
-			"update_at": updateAt,
+			"updated_at": updateAt,
 		},
 	}
 
@@ -117,6 +118,7 @@ func GetAccessToken(c *gin.Context)(string, error){
 
 func ValidateToken(tokenString string)(*SignedDetails, error){
 	claims := &SignedDetails{}
+	var SECRET_KEY string = os.Getenv("SECRET_KEY")
 
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token)(interface{}, error){
 		return []byte(SECRET_KEY), nil
@@ -138,7 +140,7 @@ func ValidateToken(tokenString string)(*SignedDetails, error){
 }
 
 func GetUserIdFromContext(c *gin.Context)(string,error){
-	userId,exists := c.Get("user_id")
+	userId,exists := c.Get("userId")
 
 	if !exists{
 		return "",errors.New("userId doesnot exist i this context")
@@ -153,10 +155,10 @@ func GetUserIdFromContext(c *gin.Context)(string,error){
 }
 
 func GetRoleFromContext(c *gin.Context)(string,error){
-	role,exists := c.Get("user_id")
+	role,exists := c.Get("role")
 
 	if !exists{
-		return "",errors.New("userId doesnot exist i this context")
+		return "",errors.New("role doesnot exist i this context")
 	}
 
 	memberRole,ok := role.(string)
@@ -168,6 +170,8 @@ func GetRoleFromContext(c *gin.Context)(string,error){
 }
 
 func ValidateRefreshToken(tokenString string) (*SignedDetails, error) {
+	var REFRESH_KEY string = os.Getenv("SECRET_REFRESH_KEY")
+
 	claims := &SignedDetails{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
 

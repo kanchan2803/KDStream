@@ -14,7 +14,7 @@ const Recommended = () => {
       setLoading(true);
       setMessage("");
       try {
-        const response = await axiosPrivate.get("/recommendedmovies");
+        const response = await axiosPrivate.get("/recommended-movie");
         setMovies(response.data || []);
         if (!response.data || response.data.length === 0) {
           setMessage("No recommendations found for your favourite genres yet.");
