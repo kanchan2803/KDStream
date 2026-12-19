@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import Movies from "../movies/Movies";

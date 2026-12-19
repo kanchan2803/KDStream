@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"github.com/kanchan2803/KDStream/Server/KDStreamMoviesServer/database"
+	"github.com/kanchan2803/KDStream/Server/KDStreamMoviesServer/routes"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
@@ -66,6 +67,9 @@ func main (){
 			log.Fatalf("Failed to disconnect from MongoDB: %v", err)
 		}
 	}()
+
+	routes.SetupUnprotectedRoutes(router, client)
+	routes.SetupProtectedRoutes(router, client)
 
 	port := os.Getenv("PORT")
 	if port == "" {
